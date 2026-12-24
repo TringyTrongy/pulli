@@ -34,6 +34,7 @@
       </div>
       <div class="stage">
         <svg id="kolam" tabindex="0" role="application" aria-label="Kolam" aria-describedby="keys"></svg>
+        <p class="touch">Tap a crossing to open it, a dot to remove it.</p>
       </div>
       <div class="count">
         <p class="big" id="big" aria-hidden="true">1</p>
@@ -42,6 +43,7 @@
       <p class="says" id="says" role="status"></p>
       <div class="acts">
         <button class="main" id="unify">Make it one line</button>
+        <button id="undo">Undo</button>
         <button id="draw">Draw it</button>
         <button id="tear">Tear off</button>
       </div>
@@ -78,10 +80,10 @@
     </fieldset>
     <div class="tool files" role="group" aria-label="Keep it">
       <span>Keep it</span>
-      <button id="undo">Undo</button><button id="link">Copy link</button><button id="svg">SVG</button><button id="dxf">DXF</button><button id="png">PNG</button>
+      <button id="link">Copy link</button><button id="svg">SVG</button><button id="dxf">DXF</button><button id="png">PNG</button>
     </div>
   </section>
-  <p class="hint" id="keys">Tap a crossing to open it, or an open gap to cross it. Tap a dot to remove it, or an empty spot to add one. On a keyboard: arrow keys move, Enter changes a gap, Space adds or removes a dot.</p>
+  <p class="hint" id="keys">Open gaps can be crossed again, and empty spots take a new dot. On a keyboard: arrow keys move, Enter changes a gap, Space adds or removes a dot.</p>
 
   <section class="why">
     <h2>Odd means one line</h2>
@@ -101,10 +103,10 @@
       <p>No shortcut exists either: a single change can never remove more than one line. So the red button always uses the smallest number possible. The tests check both halves of that.</p>
     </div>
 
-    <h2>The one you cannot draw</h2>
+    <h2 id="proof">The one you cannot draw</h2>
     <div class="cols two">
-      <p>Pick 4, 6 or 8 dots across and ask for a turning symmetry with one line. There isn’t one. Turning the grid turns each spanning tree into another, and a tree could only match itself if its middle sat still.</p>
-      <p>On an even grid the middle is empty floor, with no dot and no join there. So the trees pair off, the total is even, and there is always more than one line. Odd grids have a dot in the middle, and they work.</p>
+      <div><p>Take 4, 6 or 8 dots across and ask for one line that looks the same when you turn it. There isn’t one.</p><button class="try" id="try4">Try it on 4 dots</button></div>
+      <p>Turning the grid turns each spanning tree into another, and a tree could only match itself if its middle sat still. On an even grid the middle is empty floor, with no dot and no join there. So the trees pair off, the total is even, and there is always more than one line. Odd grids have a dot in the middle, and they work.</p>
     </div>
   </section>
 </main>

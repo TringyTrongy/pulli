@@ -24,6 +24,8 @@ function frame() {
   const rx = room(b.x0, b.x1), ry = room(b.y0, b.y1);
   return { x0: b.x0 - rx, x1: b.x1 + rx, y0: b.y0 - ry, y1: b.y1 + ry, b };
 }
+// Lines differ by pattern as well as ink, so they can be told apart without colour.
+const CORES = ['', '0', '.001 .11', '.16 .1', '.001 .07 .16 .07', '.05 .05', '.3 .12', '.001 .2', '.1 .16'];
 let lineEls = [];
 function build() {
   const { x0, x1, y0, y1, b } = frame();
@@ -31,7 +33,7 @@ function build() {
   svg.setAttribute('viewBox', `${b.x0 - pad - 0.25} ${b.y0 - pad - 0.25} ${b.x1 - b.x0 + 2 * pad + 0.5} ${b.y1 - b.y0 + 2 * pad + 0.5}`);
   svg.style.overflow = 'hidden';
   svg.replaceChildren();
-  const gLines = el('g', { id: 'gl' }), gDots = el('g'), gHits = el('g');
+  const gLines = el('g', { id: 'gl' }), gCores = el('g', { id: 'gc' }), gDots = el('g'), gHits = el('g');
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const has = k.dots.has(K.key(x, y));
     const inside = x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
@@ -43,7 +45,7 @@ function build() {
     const cx = (p[0] + q[0]) / 2, cy = (p[1] + q[1]) / 2;
     gHits.append(el('circle', { cx, cy, r: 0.255, 'data-gap': g }, 'hit'), el('circle', { cx, cy, r: 0.19, 'data-ring': g }, 'ring'));
   }
-  svg.append(gLines, gDots, gHits, el('rect', {}, 'cursor'));
+  svg.append(gLines, gCores, gDots, gHits, el('rect', {}, 'cursor'));
   placeCursor();
   lines();
 }
@@ -56,7 +58,9 @@ function lines() {
     lineEls[i].setAttribute('d', pathOf(k, l, anim));
     lineEls[i].setAttribute('stroke', INKS[i % INKS.length]);
   });
+  svg.querySelector('#gc').replaceChildren(...(t.length > 1 ? t.map((_, i) => core(lineEls[i].getAttribute('d'), i)).filter(Boolean) : []));
 }
+function core(d, i) { const c = CORES[i % CORES.length]; return c && el('path', { d, 'stroke-dasharray': c === '0' ? 'none' : c }, 'core'); }
 let ticking = false;
 /** Ease the given gaps from where they were to where they now are. */
 function ease(gs) {
@@ -103,6 +107,7 @@ function tell() {
   else if (isl > 1) s = `The dots are in ${isl} separate groups, and no line can pass between groups. Add a dot to join them.`;
   else s = `${word(n)} separate lines. ${word(need)} ${need === 1 ? 'change makes' : 'changes make'} it one, and nothing smaller will do.`;
   $('says').textContent = s;
+  if (s.startsWith('No single line')) { const a = document.createElement('a'); a.href = '#proof'; a.textContent = 'Why not?'; a.onclick = (e) => { e.preventDefault(); $('proof').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }); }; $('says').append(' ', a); }
   $('fDots').textContent = k.dots.size;
   $('fCross').textContent = K.gaps(k).filter((g) => !k.open.has(g)).length;
   const t = trees.toString();
@@ -110,7 +115,7 @@ function tell() {
   $('fTrees').title = t;
   $('fOdd').textContent = trees === 0n ? 'zero, so not one line' : trees & 1n ? 'odd, so one line' : 'even, so not one line';
   $('unify').disabled = need < 1;
-  $('unify').textContent = need < 1 && n === 1 ? 'It is one line' : 'Make it one line';
+  $('unify').textContent = n === 1 ? 'It is one line' : isl > 1 ? (need < 1 ? 'One line per group' : 'Make it one line per group') : 'Make it one line';
   $('undo').disabled = !past.length;
   svg.setAttribute('aria-label', `Kolam of ${k.dots.size} dots, ${n} ${n === 1 ? 'line' : 'lines'}`);
   $('size').textContent = size;
@@ -119,7 +124,7 @@ function tell() {
 function save() { history.replaceState(null, '', '#' + K.encode(k)); }
 function remember() { past.push(K.clone(k)); if (past.length > 200) past.shift(); }
 /** Stop whatever is animating. Every action calls this first. */
-function halt() { job++; note = ''; anim.clear(); ease.jobs?.clear(); svg.querySelectorAll('.pen').forEach((p) => p.remove()); svg.querySelectorAll('.hot').forEach((r) => r.classList.remove('hot')); lineEls.forEach((l) => { l.style.cssText = ''; }); return job; }
+function halt() { job++; note = ''; anim.clear(); ease.jobs?.clear(); svg.querySelectorAll('.pen').forEach((p) => p.remove()); svg.querySelectorAll('.hot').forEach((r) => r.classList.remove('hot')); lineEls.forEach((l) => { l.style.cssText = ''; }); const c = svg.querySelector('#gc'); if (c) c.style.opacity = ''; return job; }
 
 // ---- actions -------------------------------------------------------------
 
@@ -171,7 +176,8 @@ async function unify() {
     await wait(620); if (job !== me) return;
     ring?.classList.remove('hot');
   }
-  note = `${word(flips.length)} ${flips.length === 1 ? 'change' : 'changes'}, and it is one unbroken line.`;
+  const did = `${word(flips.length)} ${flips.length === 1 ? 'change' : 'changes'}`;
+  note = K.trace(k).length === 1 ? `${did}, and it is one unbroken line.` : `${did}. That is one line for each separate group. Add a dot to join them.`;
   tell();
   await draw(true);
 }
@@ -182,9 +188,19 @@ async function draw(keep) {
   if (keep !== true) halt();
   const me = ++job;
   lines();
-  if (calm.matches) return;
-  const els = [...lineEls];
+  const els = [...lineEls], cores = svg.querySelector('#gc');
+  cores.style.opacity = 0;
   els.forEach((p) => { p.style.opacity = 0.12; });
+  if (calm.matches) { // no travelling pen: show each line on its own for a moment
+    for (const p of els) {
+      p.style.opacity = 1;
+      await new Promise((r) => setTimeout(r, 900));
+      if (job !== me) return;
+      p.style.opacity = 0.12;
+    }
+    els.forEach((p) => { p.style.opacity = ''; }); cores.style.opacity = '';
+    return;
+  }
   for (const p of els) {
     const L = p.getTotalLength();
     const copy = p.cloneNode(); copy.style.cssText = `opacity:1;stroke-dasharray:${L} ${L}`;
@@ -201,9 +217,10 @@ async function draw(keep) {
       requestAnimationFrame(step);
     });
     copy.remove(); pen.remove();
-    if (job !== me) { els.forEach((q) => { q.style.opacity = ''; }); return; }
+    if (job !== me) return;
     p.style.opacity = '';
   }
+  cores.style.opacity = '';
 }
 
 function fresh(rand = Math.random) {
@@ -213,7 +230,7 @@ function fresh(rand = Math.random) {
     if (one) return [one, ''];
     const k2 = scatter(dots, sym, rand);
     return [k2, size % 2 === 0 && sym.startsWith('turn')
-      ? `No single line exists with that symmetry on ${size} dots across. The proof is further down.`
+      ? `No single line exists with that symmetry on ${size} dots across.`
       : 'I looked and did not find a single line with that symmetry. This one has more.'];
   }
   return [scatter(dots, sym, rand), ''];
@@ -265,7 +282,8 @@ function placeCursor() {
   if (!r) return;
   const b = K.bounds(k.dots);
   cursor ||= [2 * b.x0 + 1, 2 * b.y0];
-  cursor = [Math.max(2 * b.x0 - 1, Math.min(2 * b.x1 + 1, cursor[0])), Math.max(2 * b.y0 - 1, Math.min(2 * b.y1 + 1, cursor[1]))];
+  const f = frame();
+  cursor = [Math.max(2 * f.x0, Math.min(2 * f.x1, cursor[0])), Math.max(2 * f.y0, Math.min(2 * f.y1, cursor[1]))];
   for (const [a, v] of [['x', cursor[0] / 2 - 0.2], ['y', cursor[1] / 2 - 0.2], ['width', 0.4], ['height', 0.4]]) r.setAttribute(a, v);
 }
 svg.addEventListener('keydown', (e) => {
@@ -277,15 +295,22 @@ svg.addEventListener('keydown', (e) => {
     if (K.gaps(k).includes(g)) change(g);
   } else if (e.key === ' ') { e.preventDefault(); if (ex && ey) toggleDot(K.key(x / 2, y / 2)); }
 });
+$('try4').onclick = () => {
+  size = 4;
+  for (const [n, v] of [['kind', 'square'], ['sym', 'turn4'], ['start', 'one']]) document.querySelector(`input[name=${n}][value=${v}]`).checked = true;
+  $('sheet').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'center' });
+  tear();
+};
 $('unify').onclick = unify;
 $('draw').onclick = () => draw();
 $('tear').onclick = () => tear();
 $('less').onclick = () => { size--; tear(); };
 $('more').onclick = () => { size++; tear(); };
 document.querySelectorAll('.tools input').forEach((i) => i.addEventListener('change', () => tear()));
-$('undo').onclick = () => { halt(); if (past.length) { k = past.pop(); build(); tell(); save(); } };
+$('undo').onclick = () => { halt(); if (past.length) { k = past.pop(); fit(); build(); tell(); save(); } };
 $('link').onclick = async (e) => {
   const b = e.currentTarget;
+  save();
   try { await navigator.clipboard.writeText(location.href); b.textContent = 'Copied'; } catch { b.textContent = 'Copy the address bar'; }
   setTimeout(() => { b.textContent = 'Copy link'; }, 1600);
 };
@@ -301,7 +326,7 @@ $('png').onclick = async () => {
   const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
   c.toBlob((b) => give('kolam.png', b));
 };
-addEventListener('hashchange', () => { const n = K.decode(location.hash.slice(1)); if (n && K.encode(n) !== K.encode(k)) { halt(); remember(); k = n; build(); tell(); } });
+addEventListener('hashchange', () => { const n = K.decode(location.hash.slice(1)); if (n && K.encode(n) !== K.encode(k)) { halt(); remember(); k = n; fit(); build(); tell(); } });
 
 // ---- the rest of the page ------------------------------------------------
 
@@ -323,6 +348,7 @@ function figure(id, w, h, say) {
   }
   const big = el('svg', { viewBox: `-.62 -.62 ${w + 0.24} ${h + 0.24}`, role: 'img', 'aria-label': `${w} by ${h} kolam` });
   K.trace(m).forEach((l, i) => big.append(el('path', { d: pathOf(m, l), stroke: INKS[i], 'stroke-width': 0.07, fill: 'none' })));
+  if (K.trace(m).length > 1) K.trace(m).forEach((l, i) => { const c = core(pathOf(m, l), i); if (c) big.append(c); });
   ids.map(K.parse).forEach(([x, y]) => big.append(el('circle', { cx: x, cy: y, r: 0.05 })));
   big.style.maxHeight = '210px';
   const list = document.createElement('div'); list.className = 'trees'; list.setAttribute('aria-hidden', 'true');
@@ -341,10 +367,11 @@ function dateline() {
   $('dateEn').innerText = `${t.en} ${t.day}\n` + new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   return y * 10000 + m * 100 + d;
 }
+function fit() { const b = K.bounds(k.dots); size = Math.max(2, Math.min(MAX, Math.max(b.x1 - b.x0, b.y1 - b.y0) + 1)); }
 const seed = dateline();
 k = K.decode(location.hash.slice(1));
 if (!k) [k] = fresh(K.rng(seed)); // same first sheet for everyone, new each day
-{ const b = K.bounds(k.dots); size = Math.max(2, Math.min(MAX, Math.max(b.x1 - b.x0, b.y1 - b.y0) + 1)); }
+fit();
 build(); tell(); strip();
 addEventListener('resize', strip);
 figure('fig4', 2, 2, (t, l) => `${t} spanning trees. Even, so ${l} lines.`);
