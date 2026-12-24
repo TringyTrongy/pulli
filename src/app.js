@@ -107,7 +107,7 @@ function tell() {
   else if (isl > 1) s = `The dots are in ${isl} separate groups, and no line can pass between groups. Add a dot to join them.`;
   else s = `${word(n)} separate lines. ${word(need)} ${need === 1 ? 'change makes' : 'changes make'} it one, and nothing smaller will do.`;
   $('says').textContent = s;
-  if (s.startsWith('No single line')) { const a = document.createElement('a'); a.href = '#proof'; a.textContent = 'Why not?'; a.onclick = (e) => { e.preventDefault(); $('proof').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }); }; $('says').append(' ', a); }
+  if (s.startsWith('No single line')) { const a = document.createElement('a'); a.href = '#proof'; a.textContent = 'Why not?'; a.onclick = (e) => { e.preventDefault(); $('proof').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }); $('proof').focus({ preventScroll: true }); }; $('says').append(' ', a); }
   $('fDots').textContent = k.dots.size;
   $('fCross').textContent = K.gaps(k).filter((g) => !k.open.has(g)).length;
   const t = trees.toString();
@@ -166,11 +166,12 @@ async function unify() {
   const me = halt();
   const { flips } = bestUnify();
   if (!flips.length) return;
-  remember();
+  let kept = false;
   for (const g of flips) {
     const ring = svg.querySelector(`[data-ring="${g}"]`);
     ring?.classList.add('hot');
     await wait(380); if (job !== me) return;
+    if (!kept) { remember(); kept = true; }
     K.flip(k, g); ease([g]); tell(); save();
     bump();
     await wait(620); if (job !== me) return;
@@ -187,6 +188,7 @@ function bump() {
 async function draw(keep) {
   if (keep !== true) halt();
   const me = ++job;
+  anim.clear(); ease.jobs?.clear();
   lines();
   const els = [...lineEls], cores = svg.querySelector('#gc');
   cores.style.opacity = 0;
@@ -286,14 +288,26 @@ function placeCursor() {
   cursor = [Math.max(2 * f.x0, Math.min(2 * f.x1, cursor[0])), Math.max(2 * f.y0, Math.min(2 * f.y1, cursor[1]))];
   for (const [a, v] of [['x', cursor[0] / 2 - 0.2], ['y', cursor[1] / 2 - 0.2], ['width', 0.4], ['height', 0.4]]) r.setAttribute(a, v);
 }
+/** Say what the keyboard cursor is on. */
+function readCursor(extra = '') {
+  const [x, y] = cursor, ex = x % 2 === 0, ey = y % 2 === 0, b = K.bounds(k.dots), at = (v, o) => Math.floor(v / 2) - o + 1;
+  let s = 'Empty';
+  if (ex && ey) s = `${k.dots.has(K.key(x / 2, y / 2)) ? 'Dot' : 'No dot'}, column ${at(x, b.x0)}, row ${at(y, b.y0)}`;
+  else if (ex !== ey) { const g = ex ? `${x / 2},${(y - 1) / 2},v` : `${(x - 1) / 2},${y / 2},h`; if (K.gaps(k).includes(g)) s = `${k.open.has(g) ? 'Open' : 'Crossed'}, ${ex ? 'below' : 'right of'} column ${at(x, b.x0)}, row ${at(y, b.y0)}`; }
+  $('spot').textContent = s + extra;
+}
+let armed = false; // Enter and Space only act once the keyboard cursor has been in use
+svg.addEventListener('focus', () => { armed = svg.matches(':focus-visible'); });
+svg.addEventListener('pointerdown', () => { armed = false; });
 svg.addEventListener('keydown', (e) => {
   const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-  if (mv) { e.preventDefault(); cursor = [cursor[0] + mv[0], cursor[1] + mv[1]]; return placeCursor(); }
+  if (mv) { e.preventDefault(); armed = true; cursor = [cursor[0] + mv[0], cursor[1] + mv[1]]; placeCursor(); return readCursor(); }
+  if ((e.key === 'Enter' || e.key === ' ') && !armed) return e.preventDefault(); // no visible cursor yet
   const [x, y] = cursor, ex = x % 2 === 0, ey = y % 2 === 0;
   if (e.key === 'Enter' && ex !== ey) {
     const g = ex ? `${x / 2},${(y - 1) / 2},v` : `${(x - 1) / 2},${y / 2},h`;
-    if (K.gaps(k).includes(g)) change(g);
-  } else if (e.key === ' ') { e.preventDefault(); if (ex && ey) toggleDot(K.key(x / 2, y / 2)); }
+    if (K.gaps(k).includes(g)) { change(g); readCursor(`. ${$('says').textContent}`); }
+  } else if (e.key === ' ') { e.preventDefault(); if (ex && ey) { const n = k.dots.size; toggleDot(K.key(x / 2, y / 2)); readCursor(k.dots.size === n ? '. No change: the grid is full, or this is the last dot.' : ''); } }
 });
 $('try4').onclick = () => {
   size = 4;
@@ -311,7 +325,7 @@ $('undo').onclick = () => { halt(); if (past.length) { k = past.pop(); fit(); bu
 $('link').onclick = async (e) => {
   const b = e.currentTarget;
   save();
-  try { await navigator.clipboard.writeText(location.href); b.textContent = 'Copied'; } catch { b.textContent = 'Copy the address bar'; }
+  try { await navigator.clipboard.writeText(location.href); b.textContent = 'Copied'; $('spot').textContent = 'Link copied'; } catch { b.textContent = 'Copy the address bar'; }
   setTimeout(() => { b.textContent = 'Copy link'; }, 1600);
 };
 function give(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }

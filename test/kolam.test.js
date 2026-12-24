@@ -93,3 +93,7 @@ test('composed kolams are single lines and keep their symmetry', () => {
   }
   console.log('no composition found for:', Object.entries(found).filter(([, v]) => !v).map(([n]) => n).join('; ') || 'nothing');
 });
+
+test('a layout without a symmetry refuses to compose with it', () => {
+  assert.equal(K.compose(K.layout('square', 3, 2), 'turn4', K.rng(1)), null);
+});

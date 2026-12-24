@@ -122,3 +122,4 @@ footer p { max-width: 75ch; } footer p + p { margin-top: .6em; }
   .tool label span, .tool button { padding: 0 10px; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } }
+@media (forced-colors: active) { .tools input:checked + span { background: Highlight; color: HighlightText; forced-color-adjust: none; } }

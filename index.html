@@ -23,6 +23,7 @@
   <p>Kolams, and why some of them are a single line</p>
 </header>
 
+<p id="spot" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>
 <main>
   <section class="pad" aria-label="Kolam">
     <div class="binding" aria-hidden="true"></div>
@@ -37,7 +38,7 @@
         <p class="touch">Tap a crossing to open it, a dot to remove it.</p>
       </div>
       <div class="count">
-        <p class="big" id="big" aria-hidden="true">1</p>
+        <p class="big" id="big">1</p>
         <p class="lines"><b id="unit">line</b><span lang="ta" id="unitTa">கோடு</span></p>
       </div>
       <p class="says" id="says" role="status"></p>
@@ -80,7 +81,7 @@
     </fieldset>
     <div class="tool files" role="group" aria-label="Keep it">
       <span>Keep it</span>
-      <button id="link">Copy link</button><button id="svg">SVG</button><button id="dxf">DXF</button><button id="png">PNG</button>
+      <button id="link">Copy link</button><button id="svg" aria-label="Download SVG">SVG</button><button id="dxf" aria-label="Download DXF">DXF</button><button id="png" aria-label="Download PNG">PNG</button>
     </div>
   </section>
   <p class="hint" id="keys">Open gaps can be crossed again, and empty spots take a new dot. On a keyboard: arrow keys move, Enter changes a gap, Space adds or removes a dot.</p>
@@ -103,7 +104,7 @@
       <p>No shortcut exists either: a single change can never remove more than one line. So the red button always uses the smallest number possible. The tests check both halves of that.</p>
     </div>
 
-    <h2 id="proof">The one you cannot draw</h2>
+    <h2 id="proof" tabindex="-1">The one you cannot draw</h2>
     <div class="cols two">
       <div><p>Take 4, 6 or 8 dots across and ask for one line that looks the same when you turn it. There isn’t one.</p><button class="try" id="try4">Try it on 4 dots</button></div>
       <p>Turning the grid turns each spanning tree into another, and a tree could only match itself if its middle sat still. On an even grid the middle is empty floor, with no dot and no join there. So the trees pair off, the total is even, and there is always more than one line. Odd grids have a dot in the middle, and they work.</p>

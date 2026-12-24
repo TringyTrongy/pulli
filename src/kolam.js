@@ -225,7 +225,8 @@ export function compose(dots, sym, rand, density = 0.22, tries = 80) {
   const seen = new Set(), orbits = [];
   for (const g of all) {
     if (seen.has(g)) continue;
-    const o = orbit(g, base.dots, sym).filter((q) => all.includes(q));
+    const o = orbit(g, base.dots, sym);
+    if (o.some((q) => !all.includes(q))) return null; // this layout does not have that symmetry itself
     o.forEach((q) => seen.add(q));
     orbits.push(o);
   }

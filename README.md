@@ -17,7 +17,7 @@ Join two dots whenever the line crosses between them. That gives a graph, and th
 | The kolam is one line **exactly when its graph has an odd number of spanning trees** | 3,000 random kolams: lines walked one by one, against an exact spanning tree count |
 | The number of lines is the nullity of the graph Laplacian mod 2 | 3,000 random kolams |
 | A full *m* × *n* rectangle has gcd(*m*, *n*) lines | every size up to 9 × 9 |
-| *L* lines always need exactly *L* − 1 changes to become one | 800 random connected kolams, plus brute force on 3 × 3 |
+| On connected dots, *L* lines always need exactly *L* − 1 changes to become one | 800 random connected kolams, plus brute force on 3 × 3 |
 | No single-line kolam with turning symmetry exists on an even square grid | all 4,096 half-turn patterns on 4 × 4, plus the proof below |
 
 The first three are known results in graph theory and the study of mirror curves. I worked out the last one while testing the generator, which kept failing on even grids. I do not claim nobody wrote it down before.
